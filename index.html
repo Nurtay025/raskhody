@@ -71,17 +71,28 @@
       return rounded.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: 2 });
     }
 
+    // «ГГГГ-ММ» по местному времени
+    function monthKey(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
+    // Месяц расхода: короткую дату «ГГГГ-ММ-ДД» сравниваем строкой,
+    // старую запись с временем (ISO из урока 5) переводим в местное время
+    function expenseMonth(date) {
+      const text = String(date);
+      return text.length > 10 ? monthKey(new Date(text)) : text.slice(0, 7);
+    }
+
     function save() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
     }
 
     function render() {
-      const now = new Date();
+      const currentMonth = monthKey(new Date());
       let total = 0;
       const byCat = {};
       expenses.forEach(function (exp) {
-        const d = new Date(exp.date);
-        if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+        if (expenseMonth(exp.date) === currentMonth) {
           total += exp.amount;
           const c = exp.category || 'другое';
           byCat[c] = (byCat[c] || 0) + exp.amount;
