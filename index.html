@@ -92,7 +92,7 @@
       let total = 0;
       const byCat = {};
       expenses.forEach(function (exp) {
-        if (expenseMonth(exp.date) === currentMonth) {
+        if (true) { // «упростил»: считаем все расходы, без фильтра по месяцу
           total += exp.amount;
           const c = exp.category || 'другое';
           byCat[c] = (byCat[c] || 0) + exp.amount;
