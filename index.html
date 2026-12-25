@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт расходов</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #1d1f23; max-width: 520px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 8px 0 12px; }
+    h2 { font-size: 15px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; margin: 24px 0 8px; }
+    .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+    #total { font-size: 30px; font-weight: 700; }
+    #total small { display: block; font-size: 13px; font-weight: 500; color: #6b7280; }
+    form { display: grid; gap: 10px; margin-top: 12px; }
+    input, select, button { width: 100%; font-size: 17px; padding: 14px 12px; border-radius: 12px; border: 1px solid #d6d9de; background: #fff; }
+    button { background: #2f6bff; color: #fff; border: 0; font-weight: 600; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    #byCategory li, #list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eceef1; }
+    #byCategory li:last-child, #list li:last-child { border-bottom: 0; }
+    .meta { color: #6b7280; font-size: 13px; }
+    .sum { font-weight: 600; white-space: nowrap; }
+    .error { color: #c0392b; font-size: 14px; min-height: 0; }
+    .error:empty { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Учёт расходов</h1>
+  <div class="card">
+  <div id="total"></div>
+  <form id="form">
+    <input id="amount" type="text" inputmode="decimal" placeholder="Сумма, сом" autocomplete="off">
+    <div id="amountError" class="error" role="alert"></div>
+    <input id="comment" type="text" placeholder="Комментарий">
+    <input id="date" type="date">
+    <select id="category">
+      <option>еда</option>
+      <option>транспорт</option>
+      <option>дом</option>
+      <option>связь</option>
+      <option>другое</option>
+    </select>
+    <button type="submit">Добавить</button>
+  </form>
+  </div>
+  <h2>По категориям за месяц</h2>
+  <div class="card"><ul id="byCategory"></ul></div>
+  <h2>Все расходы</h2>
+  <div class="card"><ul id="list"></ul></div>
+  <script>
+    const STORAGE_KEY = 'expenses';
+    const expenses = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    function today() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // «1 200», «1 200» (неразрывный пробел), «150,50», «150.50» → число; иначе null
+    function parseAmount(text) {
+      const clean = String(text).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+      if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+      const value = Number(clean);
+      return value > 0 ? value : null;
+    }
+
+    // 1350.5 → «1 350,50», 1200 → «1 200»
+    function fmt(n) {
+      const rounded = Math.round(n * 100) / 100;
+      const digits = Number.isInteger(rounded) ? 0 : 2;
+      return rounded.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: 2 });
+    }
+
+    // «ГГГГ-ММ» по местному времени
+    function monthKey(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
+    // Месяц расхода: короткую дату «ГГГГ-ММ-ДД» сравниваем строкой,
+    // старую запись с временем (ISO из урока 5) переводим в местное время
+    function expenseMonth(date) {
+      const text = String(date);
+      return text.length > 10 ? monthKey(new Date(text)) : text.slice(0, 7);
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    }
+
+    function render() {
+      const currentMonth = monthKey(new Date());
+      let total = 0;
+      const byCat = {};
+      expenses.forEach(function (exp) {
+        if (expenseMonth(exp.date) === currentMonth) {
+          total += exp.amount;
+          const c = exp.category || 'другое';
+          byCat[c] = (byCat[c] || 0) + exp.amount;
+        }
+      });
+      const catList = document.getElementById('byCategory');
+      catList.innerHTML = '';
+      Object.keys(byCat).forEach(function (c) {
+        const li = document.createElement('li');
+        li.innerHTML = '<span>' + c + '</span><span class="sum">' + fmt(byCat[c]) + ' сом</span>';
+        catList.appendChild(li);
+      });
+      document.getElementById('total').innerHTML = '<small>Итог за месяц</small>' + fmt(total) + ' сом';
+
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      expenses.forEach(function (exp) {
+        const li = document.createElement('li');
+        li.innerHTML = '<span>' + (exp.comment || exp.category) + '<br><span class="meta">' + exp.date + ' · ' + exp.category + '</span></span><span class="sum">' + fmt(exp.amount) + ' сом</span>';
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const amount = parseAmount(document.getElementById('amount').value);
+      const comment = document.getElementById('comment').value.trim();
+      const date = document.getElementById('date').value || today();
+      const category = document.getElementById('category').value;
+      const error = document.getElementById('amountError');
+      if (amount === null) {
+        error.textContent = 'Введите сумму числом, например 1 200 или 150,50';
+        return;
+      }
+      error.textContent = '';
+      expenses.unshift({ amount: amount, comment: comment, date: date, category: category });
+      save();
+      document.getElementById('amount').value = '';
+      document.getElementById('comment').value = '';
+      document.getElementById('date').value = today();
+      render();
+    });
+    document.getElementById('date').value = today();
+    render();
+  </script>
+</body>
+</html>
