@@ -140,8 +140,11 @@
     document.getElementById('list').addEventListener('click', function (e) {
       const btn = e.target.closest('.del');
       if (!btn) return;
-      if (!confirm('Удалить этот расход?')) return;
-      expenses.splice(Number(btn.dataset.i), 1);
+      const i = Number(btn.dataset.i);
+      if (!Number.isInteger(i) || i < 0 || i >= expenses.length) return;
+      const exp = expenses[i];
+      if (!confirm('Удалить расход «' + (exp.comment || exp.category) + '» на ' + fmt(exp.amount) + ' сом?')) return;
+      expenses.splice(i, 1);
       save();
       render();
     });
