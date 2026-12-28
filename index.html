@@ -22,6 +22,7 @@
     .sum { font-weight: 600; white-space: nowrap; }
     .error { color: #c0392b; font-size: 14px; min-height: 0; }
     .error:empty { display: none; }
+    .del { width: auto; padding: 4px 10px; margin-left: 8px; font-size: 14px; background: #eceef1; color: #6b7280; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -109,9 +110,9 @@
 
       const list = document.getElementById('list');
       list.innerHTML = '';
-      expenses.forEach(function (exp) {
+      expenses.forEach(function (exp, i) {
         const li = document.createElement('li');
-        li.innerHTML = '<span>' + (exp.comment || exp.category) + '<br><span class="meta">' + exp.date + ' · ' + exp.category + '</span></span><span class="sum">' + fmt(exp.amount) + ' сом</span>';
+        li.innerHTML = '<span>' + (exp.comment || exp.category) + '<br><span class="meta">' + exp.date + ' · ' + exp.category + '</span></span><span class="sum">' + fmt(exp.amount) + ' сом <button class="del" data-i="' + i + '" aria-label="Удалить расход">✕</button></span>';
         list.appendChild(li);
       });
     }
@@ -133,6 +134,15 @@
       document.getElementById('amount').value = '';
       document.getElementById('comment').value = '';
       document.getElementById('date').value = today();
+      render();
+    });
+    // Удаление расхода: крестик в строке, с подтверждением
+    document.getElementById('list').addEventListener('click', function (e) {
+      const btn = e.target.closest('.del');
+      if (!btn) return;
+      if (!confirm('Удалить этот расход?')) return;
+      expenses.splice(Number(btn.dataset.i), 1);
+      save();
       render();
     });
     document.getElementById('date').value = today();
